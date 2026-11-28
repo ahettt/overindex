@@ -22,7 +22,7 @@ from collections import Counter
 from datetime import datetime, timezone
 
 from models import (
-    AnalysisResult, BlindSpot, Channel, Collaboration, ContentTheme,
+    DOMAIN_LABEL, AnalysisResult, BlindSpot, Channel, Collaboration, ContentTheme,
     DomainAffinities, EntityAffinity, Persona, QlooCall, Resolution,
 )
 from llm import oai_text
@@ -72,12 +72,6 @@ def _dedupe_by_stem(entities: list) -> list:
     for e in entities:
         best.setdefault(_series_stem(e.name), e)
     return list(best.values())
-
-
-DOMAIN_LABEL = {
-    "artist": "artist", "movie": "film", "tv_show": "TV show", "book": "book",
-    "brand": "brand", "place": "place", "podcast": "podcast", "videogame": "video game",
-}
 
 
 def _entities_by_domain(gathered) -> dict:
@@ -255,6 +249,42 @@ Return ONLY the JSON."""
     return _parse_json(oai_text(resp))
 
 
+OWNABLE_POP = 0.33   # the same threshold the result page shades as "ownable"
+
+
+def blind_spot_line(brand: str, e: EntityAffinity) -> str:
+    """Built in code from name, domain and popularity only: the model never gets to
+    describe what an entity is about. The claim matches the popularity it reports."""
+    label = DOMAIN_LABEL.get(e.domain, e.domain)
+    pop = round((e.popularity or 0) * 100)
+    if (e.popularity or 0) <= OWNABLE_POP:
+        tail = f"At {pop}% popularity it is still open for a brand to own."
+    elif (e.popularity or 0) <= BLIND_POP_CEIL:
+        tail = f"At {pop}% popularity it is recognizable but not mainstream."
+    else:
+        tail = f"At {pop}% popularity it is fairly mainstream."
+    aff = round(e.affinity * 100)
+    return f"{brand}'s audience over-indexes on {e.name}, a {label} (affinity {aff}). {tail}"
+
+
+# What a partnership with each kind of entity usually looks like. A strategy
+# format, not a claim about the entity's content.
+COLLAB_FORMAT = {
+    "brand": "Co-branded product or limited drop",
+    "artist": "Artist partnership: a session, playlist or merch run",
+    "podcast": "Sponsored segment or a co-hosted episode",
+    "tv_show": "Sponsorship or product placement around the show",
+    "videogame": "In-game item or crossover event",
+}
+
+
+def collab_pitch(e: EntityAffinity) -> str:
+    aff = round(e.affinity * 100)
+    pop = f"{round(e.popularity * 100)} popularity" if e.popularity is not None else "popularity unknown"
+    fmt = COLLAB_FORMAT.get(e.domain, "Partnership")
+    return f"{fmt}. Affinity {aff} with this audience, {pop}."
+
+
 def assemble(brand: str, facts: dict, proposed: dict, qloo_calls=None, resolution=None) -> AnalysisResult:
     name_index = {e.name: e for es in facts["by_domain"].values() for e in es}
 
@@ -271,15 +301,7 @@ def assemble(brand: str, facts: dict, proposed: dict, qloo_calls=None, resolutio
     if not entity and facts["blind_candidates"]:
         entity = facts["blind_candidates"][0]
     if entity:
-        pop = int(round((entity.popularity or 0) * 100))
-        tail = (f"and at {pop}% popularity it's still theirs to own."
-                if (entity.popularity or 0) <= 0.5
-                else "an unexpected cross-cultural signal to lean into early.")
-        blind = BlindSpot(
-            entity=entity,
-            line=(f"This audience quietly over-indexes on {entity.name}, a {DOMAIN_LABEL.get(entity.domain, entity.domain)} "
-                  f"most {brand} rivals would never connect to them — {tail}"),
-        )
+        blind = BlindSpot(entity=entity, line=blind_spot_line(brand, entity))
 
     # Collaborations — resolve ONLY from the ownable, PARTNERABLE pool; pitches are
     # TEMPLATED (name + domain + affinity + relationship), never LLM-fabricated.
@@ -314,8 +336,7 @@ def assemble(brand: str, facts: dict, proposed: dict, qloo_calls=None, resolutio
             entity=e,
             arbitrage=round(e.affinity * (1 - pop), 3),
             cross_domain=(e.domain != NATIVE_DOMAIN),
-            pitch=(f"Collaborate with {e.name}, a {DOMAIN_LABEL.get(e.domain, e.domain)} this audience "
-                   f"over-indexes on ({int(round(e.affinity * 100))}% affinity) but rivals overlook."),
+            pitch=collab_pitch(e),
         ))
 
     persona = Persona(

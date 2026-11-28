@@ -15,6 +15,16 @@ from pydantic import BaseModel, Field
 # Domains we fan out over. NOTE: "videogame", not "video_game" (verified).
 DOMAINS = ["artist", "movie", "tv_show", "book", "brand", "place", "podcast", "videogame"]
 
+# Human-readable singular / plural names for each domain.
+DOMAIN_LABEL = {
+    "artist": "artist", "movie": "film", "tv_show": "TV show", "book": "book",
+    "brand": "brand", "place": "place", "podcast": "podcast", "videogame": "video game",
+}
+DOMAIN_PLURAL = {
+    "artist": "artists", "movie": "films", "tv_show": "TV shows", "book": "books",
+    "brand": "brands", "place": "places", "podcast": "podcasts", "videogame": "video games",
+}
+
 
 # --- Qloo-grounded primitives ------------------------------------------------
 class EntityAffinity(BaseModel):

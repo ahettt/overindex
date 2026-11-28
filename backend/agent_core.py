@@ -16,6 +16,7 @@ import asyncio
 import json
 import time
 
+from models import DOMAIN_PLURAL
 from qloo import parsers
 from llm import oai_assistant_msg, oai_reasoning, oai_text, oai_tool_calls
 
@@ -113,10 +114,17 @@ async def execute_tool(qloo, name: str, args: dict):
              "affinity": parsers.affinity(e), "popularity": parsers.popularity(e)}
             for e in ents
         ]
-        top = ", ".join(f"{o['name']} ({o['affinity']})" for o in out[:3])
-        return {"domain": args["domain"], "entities": out}, f"{len(out)} {args['domain']}; top: {top}"
+        top = ", ".join(_name_score(o) for o in out[:3])
+        label = DOMAIN_PLURAL.get(args["domain"], args["domain"])
+        return {"domain": args["domain"], "entities": out}, f"{len(out)} {label}; top: {top}"
 
     return {"error": f"unknown tool {name}"}, f"unknown tool {name}"
+
+
+def _name_score(o: dict) -> str:
+    """'Bahamas 97': affinity shown as 0-100, like everywhere else in the UI."""
+    aff = o.get("affinity")
+    return f"{o['name']} {round(aff * 100)}" if isinstance(aff, (int, float)) else o["name"]
 
 
 def _compact_for_llm(name: str, result: dict) -> dict:
