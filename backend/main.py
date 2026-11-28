@@ -1,10 +1,9 @@
 """Overindex API: start an analysis, stream the live agent trace (SSE), fetch the
 result.
 
-v1 uses an in-memory run registry. The deploy phase adds the red-team ops items
-(SQLite persistence so warm examples survive restarts, per-IP + global rate
-limits, pre-cached example runs that bypass the live pipeline). GET /api/result
-is the polling safety net if an SSE stream drops mid-run.
+Runs live in an in-memory registry with eviction. Live runs are rate-limited
+per IP and globally; example brands replay recorded runs from backend/cache/.
+GET /api/result is the polling fallback if an SSE stream drops mid-run.
 
 Run with backend/ as the working directory:
     cd backend && uvicorn main:app --port 8000
@@ -54,12 +53,11 @@ class Run:
 RUNS: dict[str, Run] = {}
 
 
-# --- Pre-warmed example cache (red-team ops) --------------------------------
-# An example chip replays a frozen REAL run (full trace + result) instead of
-# hitting the live pipeline: instant, reliable, and it spends ZERO scarce
-# free-tier quota — which is reserved for brands judges type themselves (that
-# live path is what proves the agent is genuinely real-time). Built by
-# prewarm.py; see backend/cache/ (gitignored — no Qloo data in the repo).
+# --- Pre-warmed example cache ---------------------------------------------------
+# An example chip replays a recorded real run (full trace + result) instead of
+# calling the live pipeline: instant, and it spends no free-tier quota, which is
+# kept for brands people type themselves. Built by prewarm.py; see backend/cache/
+# (gitignored, so no Qloo data is in the repo).
 CACHE_DIR = Path(__file__).parent / "cache"
 
 # Replay pacing: fast enough to feel snappy, slow enough that the live-trace

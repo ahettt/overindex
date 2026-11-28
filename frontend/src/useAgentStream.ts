@@ -18,7 +18,6 @@ export function useAgentStream(runId: string): StreamState {
 
   useEffect(() => {
     endedRef.current = false
-    setState({ events: [], status: 'running' })
     const es = new EventSource(streamUrl(runId))
 
     es.onmessage = (m) => {

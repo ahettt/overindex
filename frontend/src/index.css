@@ -27,7 +27,7 @@
   --color-text-hi: #f2f3f5;
   --color-text: #c7cad1;
   --color-text-dim: #8a8f98;
-  --color-text-faint: #828893; /* WCAG-safe (critic B4) */
+  --color-text-faint: #828893; /* WCAG AA on the page background */
 
   --color-accent: #7c6cf0; /* iris — the only brand hue; fills/rings */
   --color-accent-hi: #9a8cf7; /* accent as TEXT (links) */

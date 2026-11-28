@@ -1,9 +1,8 @@
 """Defensive extractors for Qloo responses.
 
-Qloo's response layout varies by endpoint and nests differently in places, and
-the hackathon tier may differ again — so never index blindly. Every getter
-tolerates missing/renamed fields and returns None rather than raising. Confirm
-the real shapes with probe.py on Day 1 and adjust ONLY here.
+Qloo's response layout varies by endpoint and nests differently in places, so
+never index blindly. Every getter tolerates missing/renamed fields and returns
+None rather than raising. Shape changes are handled here only.
 """
 from __future__ import annotations
 

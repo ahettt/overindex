@@ -1,7 +1,7 @@
 """Turn gathered Qloo signal into an AnalysisResult playbook, then orchestrate
 the whole analyze() pipeline (investigate -> synthesize).
 
-Grounding discipline (red-team):
+Grounding rules:
 - The GROUNDED layer (domains, opportunities, the blind-spot ENTITY) is computed
   in CODE from Qloo facts only: affinity + popularity, never a fabricated lift.
 - The PROPOSED layer (persona narrative, collab pitches, content, channels) is

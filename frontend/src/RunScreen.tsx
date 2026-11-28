@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useAgentStream } from './useAgentStream'
 import { TOOL_ENDPOINT } from './types'
 import type { RunEvent } from './types'
-import { DEMO, sleep } from './demo'
 
 type Step = {
   id?: string
@@ -68,70 +67,6 @@ function planActive(steps: Step[], assembling: boolean): Set<string> {
   return a
 }
 
-type Phase = 'planning' | 'tracing' | 'converge' | 'done' | 'navigate'
-
-/** DEMO ONLY. A cached example's SSE events arrive almost at once, so the trace
- *  would render every step already-resolved — the "watch it think" centerpiece
- *  would be dead. Once all events are in, this releases them on a readable
- *  timeline: each step shows RUNNING (shimmer + reason) then RESOLVED, driving a
- *  real wall-clock that freezes at the end. No-op unless DEMO.on. */
-function usePacedTrace(all: Step[], ready: boolean) {
-  const [n, setN] = useState(0) // steps fully resolved so far
-  const [running, setRunning] = useState(false) // step n is in its running phase
-  const [phase, setPhase] = useState<Phase>('planning')
-  const [elapsed, setElapsed] = useState(0)
-  const started = useRef(false)
-
-  useEffect(() => {
-    if (!DEMO.on || !ready || all.length === 0 || started.current) return
-    started.current = true
-    let cancelled = false
-    const t0 = Date.now()
-    const ticker = window.setInterval(() => {
-      if (!cancelled) setElapsed(Math.floor((Date.now() - t0) / 1000))
-    }, 250)
-
-    void (async () => {
-      setPhase('tracing')
-      await sleep(DEMO.firstStepDelay)
-      for (let i = 0; i < all.length && !cancelled; i++) {
-        setN(i)
-        setRunning(true)
-        const extra = (all[i].args?.domain as string) === 'tv_show' ? DEMO.tvShowExtra : 0
-        await sleep(DEMO.runningDwell + extra)
-        if (cancelled) break
-        setRunning(false) // step i resolves
-        await sleep(DEMO.resolvedHold)
-      }
-      if (cancelled) return
-      setN(all.length)
-      window.clearInterval(ticker) // freeze the timer on the last resolve
-      setPhase('converge')
-      await sleep(DEMO.convergeDwell)
-      if (cancelled) return
-      setPhase('done')
-      await sleep(DEMO.counterBeat) // hold on the frozen timer + call count
-      if (!cancelled) setPhase('navigate')
-    })()
-
-    return () => {
-      cancelled = true
-      window.clearInterval(ticker)
-    }
-  }, [ready, all.length])
-
-  const steps = useMemo(() => {
-    const upto = running ? n + 1 : n
-    return all.slice(0, upto).map((s, i) =>
-      running && i === n ? { ...s, status: 'running' as const, summary: undefined, latency_ms: undefined } : s,
-    )
-  }, [all, n, running])
-
-  const calls = running ? n + 1 : n
-  const thought = running && all[n] ? reason(all[n].tool, all[n].args) : ''
-  return { steps, calls, elapsed, phase, thought }
-}
-
 export function RunScreen({ runId, onDone, onHome }: { runId: string; onDone: () => void; onHome: () => void }) {
   const { events, status, error } = useAgentStream(runId)
   const allSteps = useMemo(() => toSteps(events), [events])
@@ -148,38 +83,29 @@ export function RunScreen({ runId, onDone, onHome }: { runId: string; onDone: ()
     return ts.length ? ts[ts.length - 1].text ?? '' : ''
   }, [events])
 
-  const [normalElapsed, setNormalElapsed] = useState(0)
+  const [elapsed, setElapsed] = useState(0)
   useEffect(() => {
-    if (DEMO.on || status !== 'running') return
-    const t = setInterval(() => setNormalElapsed((e) => e + 1), 1000)
+    if (status !== 'running') return
+    const t = setInterval(() => setElapsed((e) => e + 1), 1000)
     return () => clearInterval(t)
   }, [status])
 
-  const paced = usePacedTrace(allSteps, status === 'done')
-
-  // Unify the two sources so the markup renders once.
-  const demo = DEMO.on
-  const steps = demo ? paced.steps : allSteps
-  const elapsed = demo ? paced.elapsed : normalElapsed
-  const callCount = demo ? paced.calls : allSteps.length
-  const assembling = demo ? paced.phase === 'converge' : synthesizing
-  const showConverge = demo ? paced.phase === 'converge' || paced.phase === 'done' || paced.phase === 'navigate' : synthesizing || status === 'done'
-  const convergeDone = demo ? paced.phase === 'done' || paced.phase === 'navigate' : status === 'done'
-  const thought = demo ? paced.thought : latestThought
-  const thoughtShown = demo ? !!paced.thought : !!latestThought && status === 'running'
+  const steps = allSteps
+  const callCount = allSteps.length
+  const assembling = synthesizing
+  const showConverge = synthesizing || status === 'done'
+  const convergeDone = status === 'done'
+  const thought = latestThought
+  const thoughtShown = !!latestThought && status === 'running'
 
   const mmss = `${String(Math.floor(elapsed / 60)).padStart(2, '0')}:${String(elapsed % 60).padStart(2, '0')}`
 
   useEffect(() => {
-    if (demo) {
-      if (paced.phase === 'navigate') onDone()
-      return
-    }
     if (status === 'done') {
       const t = setTimeout(onDone, 1100)
       return () => clearTimeout(t)
     }
-  }, [demo, paced.phase, status, onDone])
+  }, [status, onDone])
 
   const active = planActive(steps, assembling)
   const lastRunningIdx = steps.map((s) => s.status).lastIndexOf('running')
@@ -218,13 +144,13 @@ export function RunScreen({ runId, onDone, onHome }: { runId: string; onDone: ()
       </div>
 
       {thoughtShown && (
-        <p key={thought} className="mt-4 text-sm leading-snug text-text-dim" style={demo ? { animation: 'fade-swap 240ms var(--ease-out)' } : undefined}>
+        <p key={thought} className="mt-4 text-sm leading-snug text-text-dim">
           <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-accent-hi">reasoning</span>{' '}
           {thought}
         </p>
       )}
 
-      {status === 'error' && !demo && (
+      {status === 'error' && (
         <div className="mt-5 rounded-lg border border-err/30 bg-err/10 px-4 py-3">
           <p className="text-sm text-err">{error || 'Something went wrong with this run.'}</p>
           <p className="mt-1 text-sm text-text-dim">The ready examples open instantly — try one.</p>
@@ -307,7 +233,7 @@ export function RunScreen({ runId, onDone, onHome }: { runId: string; onDone: ()
         )}
       </ol>
 
-      {steps.length === 0 && (status === 'running' || (demo && status === 'done')) && (
+      {steps.length === 0 && status === 'running' && (
         <p className="mt-6 pl-6 text-sm text-text-dim">The agent is planning its investigation…</p>
       )}
     </div>

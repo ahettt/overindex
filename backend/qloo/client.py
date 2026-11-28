@@ -1,8 +1,8 @@
-"""Async client for the Qloo Hackathon API.
+"""Async client for the Qloo Taste AI API.
 
 Base URL: https://hackathon.api.qloo.com   Auth: header  X-Api-Key
 Resolve IDs via /search and /v2/tags first, then feed them to /v2/insights.
-Invalid params are silently ignored by the API, so verify shapes live on Day 1.
+Invalid params are silently ignored by the API, so parsing is defensive.
 """
 from __future__ import annotations
 

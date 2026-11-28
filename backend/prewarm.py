@@ -1,10 +1,9 @@
 """Pre-warm the example cache: run the REAL pipeline for each showcase brand and
 freeze the full trace + result to backend/cache/{slug}.json.
 
-Why: judges clicking an example chip then get an instant, quota-free REPLAY of a
-real run (same live trace, same dashboard). The live Groq/Qloo pipeline is
-reserved for brands they type themselves — which is what proves the agent is
-genuinely real-time. Re-run this after any pipeline change.
+An example chip then replays a recorded real run (same trace, same dashboard)
+instantly and without spending quota; the live Groq/Qloo pipeline is kept for
+brands people type themselves. Re-run this after any pipeline change.
 
     cd backend && USE_MOCK_QLOO=0 python prewarm.py
 """
@@ -25,10 +24,10 @@ CACHE_DIR = Path(__file__).parent / "cache"
 PER_BRAND_TIMEOUT = 150  # abort a single brand that the slow LLM endpoint wedges
 PACE_SECONDS = 90        # wait between brands so Groq's per-minute token bucket refills
 
-# Brands judges are likely to TYPE (not just the 4 input chips) all REPLAY a frozen
-# real run -> instant and quota-free, which protects Groq's per-minute token
-# budget under judge load. Generated with pacing (PACE_SECONDS) to stay under the
-# free-tier cap, then rsync backend/cache/ to the server. Pass brands as args.
+# Common brands people are likely to type also replay a recorded run, which keeps
+# Groq's per-minute token budget free under load. Generated with pacing
+# (PACE_SECONDS) to stay under the free-tier cap, then rsync backend/cache/ to the
+# server. Pass brands as args to override the list.
 EXAMPLES = [
     "Patagonia", "A24", "Blue Bottle Coffee", "Liquid Death",
     "Nike", "Spotify", "Notion", "Glossier", "Duolingo", "Allbirds",

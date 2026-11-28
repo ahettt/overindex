@@ -1,7 +1,6 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { startAnalyze } from './api'
 import { domainColor } from './types'
-import { DEMO, sleep, jittered } from './demo'
 
 const EXAMPLES: Array<[string, string]> = [
   ['Patagonia', 'place'],
@@ -30,25 +29,6 @@ export function InputScreen({ onStart }: { onStart: (runId: string) => void }) {
       setLoading(false)
     }
   }
-
-  // Demo mode: type the brand out and submit, so the opening reads deliberately.
-  useEffect(() => {
-    if (!DEMO.on) return
-    let cancelled = false
-    void (async () => {
-      await sleep(DEMO.startHold)
-      for (let i = 1; i <= DEMO.brand.length && !cancelled; i++) {
-        setBrand(DEMO.brand.slice(0, i))
-        await sleep(jittered(DEMO.charMs, DEMO.jitter))
-      }
-      await sleep(DEMO.holdBeforeSubmit)
-      if (!cancelled) void go(DEMO.brand)
-    })()
-    return () => {
-      cancelled = true
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
 
   return (
     <div className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center px-4 py-16">

@@ -1,8 +1,7 @@
 """Synthetic Qloo responses for building/testing WITHOUT the real key.
 
-Every entity name here is OBVIOUSLY FAKE on purpose: NO real Qloo data lives in
-this repo (hackathon rule + Qloo ToS). Shapes loosely mirror the documented API;
-the real shapes get verified on Day 1 with probe.py and parsers.py adjusted then.
+Every entity name here is fake on purpose: no real Qloo data lives in this repo
+(Qloo terms of use). Shapes mirror the real API closely enough for parsers.py.
 
 MockQlooClient is a drop-in async stand-in for QlooClient (same method surface).
 """
