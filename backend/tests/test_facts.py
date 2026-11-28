@@ -7,7 +7,7 @@ from models import EntityAffinity
 from synthesize import (
     BLIND_POP_CEIL, OPP_MAX_PER_DOMAIN, POP_FLOOR,
     _build_resolution, _parse_json, _series_stem, assemble, blind_spot_line,
-    build_facts, collab_pitch,
+    build_facts, collab_pitch, short_title,
 )
 
 
@@ -81,8 +81,9 @@ def test_blind_spot_is_outside_the_dominant_lane_and_the_defining_tastes():
     assert hero.domain != "tv_show"
     for e in f["blind_candidates"]:
         assert POP_FLOOR <= e.popularity <= BLIND_POP_CEIL
-        assert len(e.name) <= 50
+        assert short_title(e.name)
         assert e.domain != "brand"
+    assert "A Podcast With A Name That Is Far Too Long For The Headline Slot" not in names(f["blind_candidates"])
 
 
 def test_blind_spot_falls_back_rather_than_disappearing():
@@ -136,6 +137,15 @@ def test_blind_spot_line_matches_the_popularity_it_reports():
     assert "affinity 92" in blind_spot_line("X", e(0.2))
 
 
+def test_long_titles_use_the_part_before_the_subtitle():
+    assert short_title("Exercised: Why Something We Never Evolved to Do Is Healthy and Rewarding") == "Exercised"
+    assert short_title("Dune") == "Dune"
+    assert short_title("A" * 60) == ""
+    e = EntityAffinity(id="i", name="Exercised: Why Something We Never Evolved to Do Is Healthy",
+                       domain="book", affinity=0.9, popularity=0.6)
+    assert "over-indexes on Exercised, a book" in blind_spot_line("X", e)
+
+
 def test_collab_pitch_handles_unknown_popularity():
     e = EntityAffinity(id="i", name="N", domain="artist", affinity=0.9, popularity=None)
     assert collab_pitch(e).endswith("popularity unknown.")
@@ -162,3 +172,20 @@ def test_resolution_direct_vs_proxy():
     assert "Stumptown" in proxy.note and "Intelligentsia" not in proxy.note
 
     assert _build_resolution("X", []) is None
+
+
+def test_collaborations_are_not_all_the_same_kind_when_others_exist():
+    g = [scan("tv_show", [("Show A", 0.98, 0.20), ("Show B", 0.97, 0.22), ("Show C", 0.96, 0.24)]),
+         scan("podcast", [("Pod", 0.90, 0.40)])]
+    f = build_facts(g, "X")
+    r = assemble("X", f, {"collaborations": ["Show A", "Show B", "Show C"]})
+    assert {c.entity.domain for c in r.collaborations} == {"tv_show", "podcast"}
+    assert len(r.collaborations) == 3
+
+
+def test_top_up_prefers_new_kinds_of_partner():
+    g = [scan("tv_show", [("Show A", 0.98, 0.20), ("Show B", 0.97, 0.22)]),
+         scan("artist", [("Band", 0.90, 0.40)]),
+         scan("brand", [("Indie", 0.88, 0.45)])]
+    r = assemble("X", build_facts(g, "X"), {})
+    assert {c.entity.domain for c in r.collaborations} == {"tv_show", "artist", "brand"}

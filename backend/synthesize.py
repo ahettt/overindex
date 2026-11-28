@@ -61,6 +61,16 @@ def _series_stem(name: str) -> str:
     return base.lower() or s.lower()
 
 
+def short_title(name: str) -> str:
+    """A headline-length title: the full name if it fits, else the part before a
+    subtitle colon ("Exercised: Why Something ..." -> "Exercised")."""
+    name = (name or "").strip()
+    if len(name) <= BLIND_SPOT_MAX_NAME:
+        return name
+    head = re.split(r"[:–—]", name, maxsplit=1)[0].strip()
+    return head if 0 < len(head) <= BLIND_SPOT_MAX_NAME else ""
+
+
 def _norm_name(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", "", (s or "").lower())
 
@@ -155,7 +165,7 @@ def build_facts(gathered, brand: str = "") -> dict:
                 and (not strict or e.domain != dominant)
                 and e.popularity is not None
                 and POP_FLOOR <= e.popularity <= BLIND_POP_CEIL
-                and bool(e.name) and len(e.name) <= BLIND_SPOT_MAX_NAME)
+                and bool(short_title(e.name)))
 
     blind_candidates = [e for e in deduped if _cand(e, strict=True)]
     if not blind_candidates:  # nothing outside the dominant lane — allow it (still not a
@@ -164,7 +174,7 @@ def build_facts(gathered, brand: str = "") -> dict:
         blind_candidates = [   # non-defining media entity; the line adapts to higher popularity)
             e for e in deduped
             if e.domain in BLIND_DOMAINS and e.id not in defining_ids and e.popularity is not None
-            and POP_FLOOR <= e.popularity <= 0.80 and bool(e.name) and len(e.name) <= BLIND_SPOT_MAX_NAME
+            and POP_FLOOR <= e.popularity <= 0.80 and bool(short_title(e.name))
         ]
 
     # Collaboration candidates: a PARTNERABLE entity you could actually team up with
@@ -240,6 +250,9 @@ Write a marketing playbook as JSON with EXACTLY these keys:
 }}
 Give UP TO 3 collaboration entity NAMES (ONLY from the collaboration candidates; fewer is fine), 3 content_themes, 3 channels. Only reference entity names that appear above.
 IMPORTANT: you only know each entity's NAME + DOMAIN. Do NOT assert what any specific title/show/book is about — its plot, topic, genre or themes — you would be guessing. In content_themes and channels, write about the AUDIENCE and the marketing STRATEGY, not about what any entity contains.
+Style: plain, specific English. Each rationale at most 25 words and describes a concrete
+action. Do not use marketing filler such as "leverage", "synergy", "immersive",
+"authentic", "curated", "resonate", "elevate" or "weave".
 Return ONLY the JSON."""
 
     resp = await llm.generate(
@@ -250,6 +263,16 @@ Return ONLY the JSON."""
 
 
 OWNABLE_POP = 0.33   # the same threshold the result page shades as "ownable"
+
+
+def _diversify(picked: list, spare: list) -> list:
+    """If all picks share one domain, swap the last one for the best spare entity of
+    another domain."""
+    if len(picked) == 3 and len({e.domain for e in picked}) == 1:
+        other = next((e for e in spare if e.domain != picked[0].domain), None)
+        if other:
+            picked = picked[:2] + [other]
+    return picked
 
 
 def blind_spot_line(brand: str, e: EntityAffinity) -> str:
@@ -264,7 +287,7 @@ def blind_spot_line(brand: str, e: EntityAffinity) -> str:
     else:
         tail = f"At {pop}% popularity it is fairly mainstream."
     aff = round(e.affinity * 100)
-    return f"{brand}'s audience over-indexes on {e.name}, a {label} (affinity {aff}). {tail}"
+    return f"{brand}'s audience over-indexes on {short_title(e.name)}, a {label} (affinity {aff}). {tail}"
 
 
 # What a partnership with each kind of entity usually looks like. A strategy
@@ -322,12 +345,19 @@ def assemble(brand: str, facts: dict, proposed: dict, qloo_calls=None, resolutio
         if _ok_collab(e) and e.name not in seen:
             picked.append(e)
             seen.add(e.name)
-    for e in collab_pool:   # top up (shows fewer than 3 if the partnerable pool is thin)
-        if len(picked) >= 3:
-            break
-        if _ok_collab(e) and e.name not in seen:
-            picked.append(e)
-            seen.add(e.name)
+    # Top up from the pool, preferring kinds of partner not yet picked, so the three
+    # suggestions are not three TV shows. Shows fewer than 3 if the pool is thin.
+    for prefer_new_domain in (True, False):
+        for e in collab_pool:
+            if len(picked) >= 3:
+                break
+            if prefer_new_domain and e.domain in {p.domain for p in picked}:
+                continue
+            if _ok_collab(e) and e.name not in seen:
+                picked.append(e)
+                seen.add(e.name)
+    # Keep at most two of one kind when the pool offers other kinds.
+    picked = _diversify(picked[:3], [e for e in collab_pool if _ok_collab(e) and e.name not in seen])
 
     collabs = []
     for e in picked[:3]:

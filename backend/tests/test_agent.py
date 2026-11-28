@@ -107,3 +107,15 @@ def test_full_pipeline_produces_a_valid_playbook():
     assert {d.domain for d in result.domains} == {"artist", "podcast"}
     assert len(result.qloo_calls) == 3
     assert result.content_themes[0].title == "T"
+
+
+def test_scan_summary_lists_each_name_once():
+    class Repeats(MockQlooClient):
+        async def insights(self, filter_type, **params):
+            e = {"entity_id": "1", "name": "Same Place", "query": {"affinity": 0.96},
+                 "properties": {"popularity": 0.5}}
+            return {"results": {"entities": [e, dict(e, entity_id="2"), dict(e, entity_id="3", name="Other")]}}
+
+    _, events, _ = investigate([turn(RESOLVE), turn(SCANS[0]), turn()], qloo=Repeats())
+    summary = next(e["summary"] for e in events if e["type"] == "step_result" and e["tool"] == "affinity_scan")
+    assert summary.count("Same Place") == 1 and "Other" in summary

@@ -29,7 +29,7 @@ PACE_SECONDS = 90        # wait between brands so Groq's per-minute token bucket
 # (PACE_SECONDS) to stay under the free-tier cap, then rsync backend/cache/ to the
 # server. Pass brands as args to override the list.
 EXAMPLES = [
-    "Patagonia", "A24", "Blue Bottle Coffee", "Liquid Death",
+    "Patagonia", "A24", "Oatly", "Liquid Death",
     "Nike", "Spotify", "Notion", "Glossier", "Duolingo", "Allbirds",
     "Aesop", "Supreme", "Oatly", "Trader Joe's", "Red Bull", "Starbucks",
     "Netflix", "Tesla", "Rivian", "Lululemon", "Chipotle", "Airbnb",

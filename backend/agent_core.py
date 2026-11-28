@@ -114,7 +114,12 @@ async def execute_tool(qloo, name: str, args: dict):
              "affinity": parsers.affinity(e), "popularity": parsers.popularity(e)}
             for e in ents
         ]
-        top = ", ".join(_name_score(o) for o in out[:3])
+        seen, uniq = set(), []
+        for o in out:  # Qloo sometimes repeats an entity; show each name once
+            if o["name"] not in seen:
+                seen.add(o["name"])
+                uniq.append(o)
+        top = ", ".join(_name_score(o) for o in uniq[:3])
         label = DOMAIN_PLURAL.get(args["domain"], args["domain"])
         return {"domain": args["domain"], "entities": out}, f"{len(out)} {label}; top: {top}"
 
