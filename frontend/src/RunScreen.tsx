@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useAgentStream } from './useAgentStream'
-import { TOOL_ENDPOINT } from './types'
+import { TOOL_ENDPOINT, domainLabel } from './types'
 import type { RunEvent } from './types'
 
 type Step = {
@@ -37,15 +37,21 @@ function toSteps(events: RunEvent[]): Step[] {
   return steps
 }
 
+/** 'Brands' -> 'brands' inside a sentence; 'TV' stays as is. */
+function inSentence(domain: string): string {
+  const l = domainLabel(domain)
+  return l === 'TV' ? l : l.toLowerCase()
+}
+
 function verb(tool: string, args: Record<string, unknown>): string {
   if (tool === 'resolve_entity') return `Locating ${args.name ? `"${args.name}"` : 'the brand'}`
-  if (tool === 'affinity_scan') return `Scanning ${args.domain ?? 'affinities'}`
+  if (tool === 'affinity_scan') return `Scanning ${args.domain ? inSentence(String(args.domain)) : 'a domain'}`
   return tool
 }
 
 function reason(tool: string, args: Record<string, unknown>): string {
-  if (tool === 'resolve_entity') return `Pinning this brand in Qloo's taste graph…`
-  if (tool === 'affinity_scan') return `Reading who over-indexes on this audience in ${args.domain ?? 'this domain'}…`
+  if (tool === 'resolve_entity') return 'Finding the brand in Qloo…'
+  if (tool === 'affinity_scan') return `Reading what this audience likes in ${args.domain ? inSentence(String(args.domain)) : 'this domain'}…`
   return 'Working…'
 }
 
@@ -56,14 +62,14 @@ function endpointLine(tool: string, args: Record<string, unknown>): string {
   return `${tool} · ${ep}`
 }
 
-const PLAN = ['Locate', 'Scan', 'Assemble']
+const PLAN = ['Find the brand', 'Scan domains', 'Write the report']
 function planActive(steps: Step[], assembling: boolean): Set<string> {
   const a = new Set<string>()
   for (const s of steps) {
-    if (s.tool === 'resolve_entity') a.add('Locate')
-    if (s.tool === 'affinity_scan') a.add('Scan')
+    if (s.tool === 'resolve_entity') a.add(PLAN[0])
+    if (s.tool === 'affinity_scan') a.add(PLAN[1])
   }
-  if (assembling) a.add('Assemble')
+  if (assembling) a.add(PLAN[2])
   return a
 }
 
@@ -111,30 +117,32 @@ export function RunScreen({ runId, onDone, onHome }: { runId: string; onDone: ()
   const lastRunningIdx = steps.map((s) => s.status).lastIndexOf('running')
 
   return (
-    <div className="mx-auto max-w-3xl px-4 pb-24">
+    <div className="mx-auto max-w-3xl px-5 pb-24 sm:px-8">
       {/* sticky contract header */}
-      <div className="sticky top-0 z-10 -mx-4 border-b border-border bg-bg/85 px-4 py-4 backdrop-blur">
+      <div className="sticky top-0 z-10 -mx-5 border-b border-border bg-bg/90 px-5 py-4 backdrop-blur sm:-mx-8 sm:px-8">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-text-dim">
-            <span className="h-1.5 w-1.5 rounded-full bg-accent" style={{ animation: 'pulse-accent 1.6s infinite' }} />
-            OVERINDEX · live investigation
-          </div>
-          <div className="flex items-center gap-4 font-mono text-xs tabular-nums text-text-dim">
+          <button onClick={onHome} className="flex items-center gap-2" title="Start over">
+            <img src="/favicon.svg" alt="" className="h-6 w-6" />
+            <span className="text-[14px] font-semibold tracking-tight text-text-hi">Overindex</span>
+          </button>
+          <div className="mono-num flex items-center gap-4 text-[13px] text-text-dim">
             <span>{mmss}</span>
             <span>{callCount} Qloo calls</span>
-            <button onClick={onHome} className="transition-colors hover:text-accent-hi">↩ start over</button>
+            <button onClick={onHome} className="rounded-full border border-border-strong px-3 py-1 text-text-hi transition-colors hover:border-text-dim">
+              Start over
+            </button>
           </div>
         </div>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-text-hi">{brand || 'Analyzing…'}</h1>
+        <h1 className="serif mt-4 text-[40px] leading-none text-text-hi">{brand || 'Analyzing…'}</h1>
         <div className="mt-3 flex flex-wrap gap-1.5">
           {PLAN.map((p) => (
             <span
               key={p}
               className={
-                'rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors ' +
+                'rounded-full border px-2.5 py-0.5 text-[12px] font-medium transition-colors ' +
                 (active.has(p)
-                  ? 'border-accent/40 bg-accent-dim text-accent-hi'
-                  : 'border-border text-text-faint')
+                  ? 'border-text-hi bg-text-hi text-white'
+                  : 'border-border-strong text-text-faint')
               }
             >
               {p}
@@ -145,7 +153,7 @@ export function RunScreen({ runId, onDone, onHome }: { runId: string; onDone: ()
 
       {thoughtShown && (
         <p key={thought} className="mt-4 text-sm leading-snug text-text-dim">
-          <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-accent-hi">reasoning</span>{' '}
+          <span className="text-[12px] font-medium text-accent">Agent's reasoning:</span>{' '}
           {thought}
         </p>
       )}
@@ -156,7 +164,7 @@ export function RunScreen({ runId, onDone, onHome }: { runId: string; onDone: ()
           <p className="mt-1 text-sm text-text-dim">The ready examples open instantly — try one.</p>
           <button
             onClick={onHome}
-            className="mt-2 rounded-[8px] bg-accent px-3 py-1.5 text-sm font-medium text-text-hi transition-opacity hover:opacity-90"
+            className="mt-2 rounded-full bg-text-hi px-4 py-1.5 text-sm font-medium text-white transition-colors hover:bg-black"
           >
             ← Back to examples
           </button>
@@ -193,7 +201,7 @@ export function RunScreen({ runId, onDone, onHome }: { runId: string; onDone: ()
                 {s.status === 'running' ? (
                   <>
                     <p className="mt-1 text-sm text-text-dim">{reason(s.tool, s.args)}</p>
-                    <div className="relative mt-2 overflow-hidden rounded-[6px] bg-surface-2 px-2 py-1">
+                    <div className="relative mt-2 overflow-hidden rounded-[6px] border border-border bg-surface-1 px-2 py-1">
                       <code className="font-mono text-[12px] text-text-dim">{endpointLine(s.tool, s.args)}</code>
                       <span
                         className="absolute inset-y-0 left-0 w-1/3"
@@ -227,14 +235,14 @@ export function RunScreen({ runId, onDone, onHome }: { runId: string; onDone: ()
               }
             />
             <span className="text-sm font-medium text-accent-hi">
-              {convergeDone ? 'Playbook ready — opening…' : 'Assembling the playbook…'}
+              {convergeDone ? 'Report ready, opening…' : 'Writing the report…'}
             </span>
           </li>
         )}
       </ol>
 
       {steps.length === 0 && status === 'running' && (
-        <p className="mt-6 pl-6 text-sm text-text-dim">The agent is planning its investigation…</p>
+        <p className="mt-6 pl-6 text-sm text-text-dim">The agent is planning which domains to check…</p>
       )}
     </div>
   )

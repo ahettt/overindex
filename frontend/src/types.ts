@@ -82,7 +82,23 @@ export const DOMAIN_COLOR: Record<string, [string, string]> = {
   podcast: ['#e34948', '#e66767'],
 }
 
-/** Dark-mode dot color for a domain (we ship dark). */
+/** Dot color for a domain (the site uses the light theme). */
 export function domainColor(domain: string): string {
-  return (DOMAIN_COLOR[domain] ?? ['#8a8f98', '#8a8f98'])[1]
+  return (DOMAIN_COLOR[domain] ?? ['#8a8f98', '#8a8f98'])[0]
+}
+
+export const DOMAIN_LABEL: Record<string, string> = {
+  artist: 'Music',
+  movie: 'Film',
+  tv_show: 'TV',
+  book: 'Books',
+  brand: 'Brands',
+  place: 'Places',
+  podcast: 'Podcasts',
+  videogame: 'Games',
+}
+
+/** 'tv_show' -> 'TV'. Falls back to the raw id for anything unexpected. */
+export function domainLabel(domain: string): string {
+  return DOMAIN_LABEL[domain] ?? domain
 }

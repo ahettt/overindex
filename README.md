@@ -1,197 +1,98 @@
 # Overindex
 
-**An AI analyst that investigates your brand's cultural audience — live — and hands you a marketing playbook grounded in [Qloo's Taste AI](https://docs.qloo.com).**
+[![CI](https://github.com/ahettt/overindex/actions/workflows/ci.yml/badge.svg)](https://github.com/ahettt/overindex/actions/workflows/ci.yml)
 
-🔗 **Live demo: [overindex.overpro.fit](https://overindex.overpro.fit)** · Built for the **Qloo Agentic Hackathon** (2026)
+Audience research from a brand name. You type a brand; an AI agent queries
+[Qloo's Taste AI](https://docs.qloo.com) and writes up what that brand's audience likes
+across music, film, TV, books, podcasts and other brands, with ideas for collaborations
+and content.
 
-Type in a brand. An LLM agent decides, step by step, how to interrogate Qloo —
-which domains to scan, when a brand needs a proxy, when it has seen enough — and
-you watch every real API call fire in a live reasoning trace. The result is a
-concrete playbook: a cultural **persona**, a surprising cross-domain **Blind
-Spot**, the entities your audience **over-indexes** on, and non-obvious
-collaborations, content themes and channels.
+**Demo:** https://overindex.overpro.fit. The four example brands open instantly from
+recorded runs; any other brand runs live and takes about 30 seconds.
 
-This is an analyst that *investigates*, not a search box that returns rows.
-
-**1 · Type a brand.**
-
-![Overindex input screen](docs/screenshots/01-input.png)
-
-**2 · Watch the agent interrogate Qloo, live — its reasoning and every API call stream in.**
-
-![Live agent reasoning trace](docs/screenshots/02-live-trace.png)
-
-**3 · Get an audience playbook — a persona and a surprising cross-domain blind spot.**
-
-![Audience playbook: persona and blind spot](docs/screenshots/03-playbook.png)
-
-<details>
-<summary><b>More of the dashboard</b> — over-index scatter · taste fingerprint · collaborations &amp; content · methodology</summary>
-
-<br>
-
-**What they quietly over-index on** (high affinity, low popularity = ownable):
-
-![Over-index scatter plot](docs/screenshots/04-scatter.png)
-
-**Taste fingerprint by domain** (every entity + affinity, grounded in Qloo):
-
-![Taste fingerprint by domain](docs/screenshots/05-fingerprint.png)
-
-**Collaborations & content** (agent proposals, on top of the grounded data):
-
-![Collaborations and content ideas](docs/screenshots/06-collaborations.png)
-
-**Methodology** — the real Qloo calls behind the run:
-
-![Methodology: real Qloo API calls](docs/screenshots/07-methodology.png)
-
-</details>
-
----
-
-## Why this is genuinely agentic
-
-The judging bar is "multi-step autonomous tool use," not "an LLM wrapped around an
-endpoint." The distinction lives in who decides the sequence of Qloo calls — and
-here, the **model does**, not a script:
-
-- **It plans and chooses tools.** Given only a brand name, the agent resolves the
-  brand, then decides *which* cultural domains are worth scanning with
-  `affinity_scan` and *when it has seen enough* — its reasoning streams live.
-- **The path varies by brand.** Different brands lead the model to scan different
-  domains, a different number of them, and to stop at different points — the
-  sequence of calls is the model's, not a script's. Nothing is hard-coded.
-- **It recovers.** If a small or new brand isn't in Qloo, the agent resolves 2–3
-  *comparable* entities (a peer brand, a cultural anchor its buyers likely share)
-  and seeds the investigation from those proxies — a real analyst's move, shown
-  honestly in the trace rather than failing.
-- **It decides when to stop.** The loop ends when the model judges it has enough
-  signal across enough domains to describe the audience and find a non-obvious
-  insight — not at a fixed call count.
-
-The sequence of tool calls **is** the product. You see it happen in real time.
+![Overindex report](docs/screenshots/report.png)
 
 ## How it works
 
+1. **The agent investigates.** An LLM (Groq `gpt-oss-120b`, function calling) gets two
+   tools: find the brand in Qloo, and scan one domain for what its audience likes. It
+   decides which of the eight domains to scan and when it has enough. If the brand is not
+   in Qloo, it scans similar brands instead and the report says so.
+2. **Code ranks the data.** Rankings are computed from Qloo's two numbers for each
+   entity: *affinity* (how much this audience likes it) and *popularity* (how widely
+   known it is). Opportunities are ranked by `affinity × (1 − popularity)`, so the list
+   favours things the audience likes that are not yet mainstream. Franchise volumes are
+   merged and the brand itself is excluded.
+3. **The agent writes the summary.** A second call writes the audience description,
+   content ideas and channels. It can only pick entities from the lists built in step 2,
+   and the headline lines are generated in code from the numbers, so the model cannot
+   invent facts about an entity.
+
+The page streams each step (agent reasoning, every Qloo call) over Server-Sent Events.
+
 ```
-brand ─▶  ReAct agent loop  (Groq gpt-oss, function-calling)
-              │  plans → picks a Qloo tool → reads result → adapts → repeats
+brand ─► agent loop (Groq) ─► Qloo /search, /v2/insights
+              │
               ▼
-          Qloo Taste AI          resolve_entity · affinity_scan
-              │  (every call streamed to the UI as it fires)
-              ▼
-          grounded facts  (computed in CODE from Qloo data only)
-              │  opportunity = affinity × (1 − popularity) · franchise-deduped
-              │  cross-domain "blind spot" (outside the dominant lane) above a popularity floor
-              ▼
-          synthesis  (LLM) ──▶  persona · collaborations · content · channels
-              ▼
-          Audience Playbook  +  full methodology / provenance
+        ranking in code ─► summary (Groq) ─► report
 ```
 
-A FastAPI backend drives the loop and streams every event over **Server-Sent
-Events**; a React + TypeScript + Tailwind front-end renders the live
-"flight-recorder" trace and the final editorial dashboard.
+Every section of the report is labelled either **Qloo data** or **Agent's suggestion**.
+No demographics are claimed, because none are fetched.
 
-## Depth of Qloo use
+## Run locally
 
-Overindex is built *around* Qloo's signal, not bolted onto it:
-
-- **`/search`** (typed, e.g. `types=urn:entity:brand`) to resolve a brand or its
-  proxies to real Qloo entity IDs.
-- **`/v2/insights`** with `signal.interests.entities` and a per-domain
-  `filter.type`, fanned out across **artist, movie, tv_show, book, brand, place,
-  podcast and videogame** — the agent chooses which.
-- Every entity carries Qloo's **affinity** (0–1 relevance to this audience) and
-  **popularity** (0–1). The interesting signal is **high affinity + low
-  popularity** = ownable and non-obvious.
-
-### Honest metrics (no fabricated lift)
-
-Qloo exposes no population baseline, so Overindex never invents a "3× more likely
-than the general population" multiplier. It shows the two raw Qloo signals
-directly — **affinity** (how much this audience is into something) and
-**popularity** (how mainstream it is) — and ranks opportunities by `affinity ×
-(1 − popularity)`: loved **and** not-yet-obvious. The **Blind Spot** is the top
-such *cross-domain* entity, outside the audience's dominant lane and above a
-popularity floor (surprising **and** recognizable, not obscure noise).
-
-### Grounded vs. proposed — kept visibly separate
-
-Two provenance tiers never blur:
-
-- **● Qloo data** — personas' defining tastes, affinities, the Blind Spot entity,
-  opportunities: every item traces to an ID from a Qloo call *this run*.
-- **◌ Agent proposal** — collaboration pitches, content angles, channel
-  rationale: LLM inference, labeled as proposals. The agent may only reference
-  entities actually pulled from Qloo; invented names are dropped at assembly.
-
-No demographics are claimed anywhere (we don't pull that data), so the persona
-describes cultural taste, never age/gender/income/geo.
-
-## Real-world impact
-
-A small brand or a solo marketer rarely has an audience-research budget. Overindex
-turns a brand name into, in ~15 seconds, the kind of cultural audience brief an
-agency would bill for: who these people are culturally, what they quietly love
-that competitors haven't noticed, and specific collaborations, content and
-channels to act on — each traceable back to Qloo's data.
-
-## Run it locally
-
-**Backend** (Python 3.11+):
+Needs Python 3.13, Node 22, a [Groq API key](https://console.groq.com/keys) and a Qloo
+API key. Without a Qloo key the backend uses a mock client with made-up data.
 
 ```bash
 cd backend
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env     # add QLOO_API_KEY and GROQ_API_KEYS
-uvicorn main:app --port 8000
+python3 -m venv .venv && ./.venv/bin/pip install -r requirements.txt
+cp .env.example .env              # add QLOO_API_KEY and GROQ_API_KEYS
+./.venv/bin/uvicorn main:app --port 8000
+
+cd ../frontend
+npm install && npm run dev        # proxies /api to localhost:8000
 ```
 
-**Front-end** (Node 18+):
+The example brands replay runs stored in `backend/cache/` (not in the repository).
+Create them with `./.venv/bin/python prewarm.py "Brand name" ...`.
+
+## Tests
 
 ```bash
-cd frontend
-npm install
-npm run dev              # proxies /api → http://localhost:8000
+cd backend
+./.venv/bin/pip install -r requirements-dev.txt
+./.venv/bin/pytest
 ```
 
-Open the printed Vite URL. Required env: `QLOO_API_KEY` (Qloo hackathon key) and
-`GROQ_API_KEYS` (one or more [console.groq.com](https://console.groq.com) keys,
-comma-separated). See [`backend/.env.example`](./backend/.env.example).
+The tests use a mock Qloo client and a scripted model, so they need no keys or network.
+They cover response parsing, the ranking and blind-spot rules, the agent loop (tool
+errors, the step limit, a model that stops too early), and the API: cached replays,
+live runs, rate limits and error messages.
 
-### Example brands vs. your own
+## Limits
 
-The four example chips **replay a frozen real investigation** (full trace +
-result) from an on-disk cache, so the showcase is instant and reliable and spends
-no API quota. **Typing any other brand runs the agent live** against Groq and
-Qloo (~20s) — that live path is the real thing. Regenerate or extend the cache
-any time with `python backend/prewarm.py "<Brand>" ...` (requires live keys; the
-cache is gitignored and contains no Qloo data in this repo).
+- Live runs are rate-limited per IP and per day, because the Groq and Qloo keys are on
+  free tiers.
+- Runs are kept in memory and expire a minute after they finish.
 
-## Project layout
+## Code layout
 
-```
-backend/
-  agent_core.py    ReAct loop, tool declarations, system prompt
-  synthesize.py    grounded-facts computation + LLM synthesis + assembly
-  llm.py           Groq pool: key rotation + model fallback chain
-  qloo/            async Qloo client, defensive parsers, mock client
-  main.py          FastAPI: start run · SSE trace · fetch result
-  prewarm.py       freeze example runs into the replay cache
-frontend/src/
-  InputScreen · RunScreen (live trace) · ResultScreen (dashboard)
-  useAgentStream.ts  SSE reducer
-```
+| Path | Contents |
+|---|---|
+| `backend/agent_core.py` | The agent loop and its two tools |
+| `backend/synthesize.py` | Ranking, blind spot, collaborations, summary prompt |
+| `backend/qloo/` | Qloo client, response parsers, mock client |
+| `backend/llm.py` | Groq client with key rotation and model fallback |
+| `backend/main.py` | FastAPI app: start a run, SSE stream, result, rate limits |
+| `backend/prewarm.py` | Records example runs |
+| `frontend/src` | React UI |
 
-## Tech stack
+**Stack:** Python, FastAPI, httpx, Pydantic, Groq · React, TypeScript, Vite, Tailwind.
 
-FastAPI · httpx (async) · Pydantic v2 · Groq (`openai/gpt-oss-120b`, OpenAI-style
-function-calling) · Qloo Taste AI · React 19 + TypeScript + Vite + Tailwind v4 ·
-Server-Sent Events.
+Built for the Qloo Agentic Hackathon, 2026.
 
 ## License
 
-[MIT](./LICENSE) © 2026 Anton Bondar
+[MIT](./LICENSE)

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { getResult } from './api'
-import { domainColor } from './types'
+import { domainColor, domainLabel } from './types'
 import type { AnalysisResult, EntityAffinity } from './types'
 
 export function ResultScreen({ runId, onHome }: { runId: string; onHome: () => void }) {
@@ -34,7 +34,7 @@ export function ResultScreen({ runId, onHome }: { runId: string; onHome: () => v
     return (
       <Centered>
         <p className="text-neg">{err}</p>
-        <button onClick={onHome} className="mt-4 rounded-[8px] bg-accent px-4 py-2 text-sm font-medium text-text-hi">
+        <button onClick={onHome} className="mt-4 rounded-full bg-text-hi px-5 py-2 text-sm font-medium text-white">
           Start over
         </button>
       </Centered>
@@ -43,68 +43,68 @@ export function ResultScreen({ runId, onHome }: { runId: string; onHome: () => v
     return (
       <Centered>
         <span className="h-2.5 w-2.5 rounded-full bg-accent" style={{ animation: 'pulse-accent 1.4s infinite' }} />
-        <p className="mt-3 text-text-dim">Loading playbook…</p>
+        <p className="mt-3 text-text-dim">Loading the report…</p>
       </Centered>
     )
 
   const bs = result.blind_spot
-  const stat = `${result.domains.length} domains · ${result.domains.reduce((n, d) => n + d.entities.length, 0)} entities · ${result.qloo_calls.length} Qloo calls`
+  const stat = `${result.domains.length} domains · ${result.domains.reduce((n, d) => n + d.entities.length, 0)} entities · ${result.qloo_calls.length} Qloo API calls`
   const spine = [...result.domains].sort((a, b) => topAff(b) - topAff(a))
 
   return (
-    <div className="mx-auto max-w-4xl px-4 pb-24">
+    <div className="mx-auto max-w-4xl px-5 pb-24 sm:px-8">
       {/* sticky header */}
-      <div className="sticky top-0 z-10 -mx-4 flex items-center justify-between border-b border-border bg-bg/85 px-4 py-3 backdrop-blur">
-        <Wordmark />
-        <button onClick={onHome} className="text-sm text-text-dim transition-colors hover:text-accent-hi">
-          Run another →
+      <div className="sticky top-0 z-10 -mx-5 flex items-center justify-between border-b border-border bg-bg/90 px-5 py-3 backdrop-blur sm:-mx-8 sm:px-8">
+        <Wordmark onClick={onHome} />
+        <button onClick={onHome} className="rounded-full bg-text-hi px-4 py-1.5 text-[13px] font-medium text-white transition-colors hover:bg-black">
+          Analyze another brand
         </button>
       </div>
 
       {/* persona */}
       <header className="mt-10">
-        <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-text-faint">Audience playbook · {result.brand}</div>
-        <h1 className="mt-2 text-4xl font-semibold tracking-[-0.02em] text-text-hi">
+        <div className="text-[14px] text-text-dim">Audience report · <span className="text-text-hi">{result.brand}</span></div>
+        <h1 className="serif mt-3 text-[48px] leading-[1.02] text-text-hi sm:text-[64px]">
           {result.persona?.name || result.brand}
         </h1>
         {result.persona?.narrative && (
           <>
-            <p className="mt-4 max-w-2xl text-lg leading-relaxed text-text">{result.persona.narrative}</p>
-            <div className="mt-2 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-warn">◌ the agent's reading</div>
+            <p className="mt-5 max-w-2xl text-[18px] leading-relaxed text-text">{result.persona.narrative}</p>
+            <div className="mt-2"><Prov kind="proposed" /></div>
           </>
         )}
         {result.persona?.defining_tastes && result.persona.defining_tastes.length > 0 && (
           <div className="mt-4 flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-ok">● defining tastes</span>
+            <span className="mr-1 text-[13px] text-text-dim">Defining tastes</span>
             {result.persona.defining_tastes.slice(0, 5).map((e) => (
-              <span key={e.id + e.domain} className="flex min-w-0 max-w-[200px] items-center gap-1.5 rounded-full border border-border px-2 py-0.5 font-mono text-[11px] text-text">
+              <span key={e.id + e.domain} className="flex min-w-0 max-w-[260px] items-center gap-1.5 rounded-full border border-border-strong bg-surface-1 px-2.5 py-0.5 text-[13px] text-text">
                 <Dot domain={e.domain} /> <EntityLink name={e.name} className="block truncate" />
               </span>
             ))}
           </div>
         )}
-        <div className="mono-num mt-4 text-[13px] text-text-dim">{stat}</div>
+        <div className="mono-num mt-4 text-[13px] text-text-faint">{stat}</div>
       </header>
 
       {result.resolution?.method === 'proxy' && result.resolution.note && (
-        <div className="mt-6 rounded-[8px] border border-warn/40 bg-warn/10 px-4 py-2.5 text-sm text-text">
-          <span className="font-mono text-[11px] font-semibold uppercase tracking-wide text-warn">Proxy</span>{' '}
+        <div className="mt-6 rounded-[10px] border border-warn/40 bg-surface-1 px-4 py-2.5 text-sm text-text">
+          <span className="font-medium text-warn">Analyzed via similar brands.</span>{' '}
           {result.resolution.note}
         </div>
       )}
 
-      {/* BLIND SPOT — the hero (the one glow) */}
+      {/* blind spot: the headline finding */}
       {bs && (
-        <div className="card glow mt-10 p-7" style={{ borderRadius: 'var(--radius-hero)' }}>
-          <div className="grid gap-6 sm:grid-cols-[1fr_auto] sm:items-center">
-            <div>
-              <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-accent-hi">Blind spot</div>
-              <p className="mt-3 text-xl font-medium leading-snug text-text-hi">{bs.line}</p>
-              <div className="mt-2 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-warn">◌ agent proposal</div>
-              <div className="mono-num mt-3 flex items-center gap-2 text-[13px] text-text-dim">
-                <span className="text-ok" title="grounded in Qloo">●</span>
+        <div className="card mt-10 p-7" style={{ borderRadius: 'var(--radius-hero)' }}>
+          <div className="grid gap-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+            <div className="min-w-0">
+              <div className="text-[14px] font-medium text-accent">Blind spot</div>
+              <p className="serif mt-2 text-[28px] leading-[1.15] text-text-hi">{bs.line}</p>
+              <div className="mt-4 flex min-w-0 items-center gap-2 text-[13px] text-text-dim">
                 <Dot domain={bs.entity.domain} />
-                <EntityLink name={bs.entity.name} /> · {bs.entity.domain}
+                <EntityLink name={bs.entity.name} className="min-w-0 truncate" />
+                <span className="shrink-0">· {domainLabel(bs.entity.domain)}</span>
+                <span className="shrink-0"><Prov kind="grounded" /></span>
               </div>
             </div>
             <div className="flex flex-col items-center">
@@ -119,7 +119,7 @@ export function ResultScreen({ runId, onHome }: { runId: string; onHome: () => v
 
       {/* OPPORTUNITIES (grounded) */}
       {result.opportunities.length > 0 && (
-        <Section kind="grounded" title="What they quietly over-index on" sub="High affinity, lower reach — the ownable signals, ranked by affinity × (1 − popularity).">
+        <Section kind="grounded" title="What they over-index on" sub="Things this audience likes a lot that are not yet mainstream, ranked by affinity × (1 − popularity).">
           <div className="mt-4">
             <OpportunityScatter items={result.opportunities} />
           </div>
@@ -138,7 +138,7 @@ export function ResultScreen({ runId, onHome }: { runId: string; onHome: () => v
           {spine.map((d) => (
             <div key={d.domain}>
               <div className="mb-2 flex items-center gap-2 text-sm font-medium text-text-hi">
-                <Dot domain={d.domain} /> {d.domain}
+                <Dot domain={d.domain} /> {domainLabel(d.domain)}
               </div>
               <div className="space-y-1.5">
                 {d.entities.slice(0, 5).map((e) => (
@@ -164,7 +164,7 @@ export function ResultScreen({ runId, onHome }: { runId: string; onHome: () => v
                 {spine.flatMap((d) =>
                   d.entities.slice(0, 5).map((e) => (
                     <tr key={e.id} className="border-b border-border last:border-0">
-                      <td className="px-3 py-1 text-text-dim">{e.domain}</td>
+                      <td className="px-3 py-1 text-text-dim">{domainLabel(e.domain)}</td>
                       <td className="px-3 py-1 text-text"><EntityLink name={e.name} /></td>
                       <td className="px-3 py-1 text-right text-text-dim">{Math.round(e.affinity * 100)}</td>
                       <td className="px-3 py-1 text-right text-text-faint">{pct(e.popularity)}</td>
@@ -180,16 +180,16 @@ export function ResultScreen({ runId, onHome }: { runId: string; onHome: () => v
 
       {/* COLLABORATIONS (proposed) */}
       {result.collaborations.length > 0 && (
-        <Section kind="proposed" title="Collaborations to pursue" sub="Ranked by ownability = affinity × (1 − popularity): loved by this audience, not yet obvious.">
+        <Section kind="proposed" title="Collaborations to consider" sub="Partners this audience likes that are not yet mainstream. Score = affinity × (1 − popularity), 0–100.">
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {[...result.collaborations].sort((a, b) => b.arbitrage - a.arbitrage).map((c, i) => (
-              <div key={i} className="card p-4 transition-transform duration-200 hover:-translate-y-0.5">
+              <div key={i} className="card p-4">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2 font-medium text-text-hi">
                     <Dot domain={c.entity.domain} /> <EntityLink name={c.entity.name} className="block truncate" />
                   </div>
-                  <span className="mono-num shrink-0 text-[11px] text-text-dim" title="ownability = affinity × (1 − popularity)">
-                    ownable {c.arbitrage.toFixed(2)}
+                  <span className="mono-num shrink-0 text-[12px] text-text-dim" title="affinity × (1 − popularity)">
+                    score {Math.round(c.arbitrage * 100)}
                   </span>
                 </div>
                 <p className="mt-2 text-sm text-text">{c.pitch}</p>
@@ -213,7 +213,7 @@ export function ResultScreen({ runId, onHome }: { runId: string; onHome: () => v
             </div>
             <div className="space-y-2">
               {result.channels.map((ch, i) => (
-                <div key={i} className="card p-3 transition-transform duration-200 hover:-translate-y-0.5">
+                <div key={i} className="card p-3">
                   <div className="text-sm font-medium text-text-hi">{ch.name}</div>
                   <p className="text-sm text-text-dim">{ch.rationale}</p>
                 </div>
@@ -225,13 +225,13 @@ export function ResultScreen({ runId, onHome }: { runId: string; onHome: () => v
 
       {/* METHODOLOGY (grounded) */}
       {result.qloo_calls.length > 0 && (
-      <Section kind="grounded" title="Methodology" sub={`${result.qloo_calls.length} real Qloo API calls`}>
+      <Section kind="grounded" title="Qloo API calls" sub={`${result.qloo_calls.length} requests made for this report`}>
         <div className="mt-3 overflow-hidden rounded-[8px] border border-border">
           <table className="mono-num w-full text-[12px]">
             <tbody>
               {result.qloo_calls.map((q, i) => (
                 <tr key={i} className="border-b border-border last:border-0">
-                  <td className="px-3 py-1.5 text-text-dim">{q.endpoint}</td>
+                  <td className="px-3 py-1.5 font-mono text-text-dim">{q.endpoint}</td>
                   <td className="px-3 py-1.5 text-right text-text-faint">{q.latency_ms ?? '–'} ms</td>
                 </tr>
               ))}
@@ -241,11 +241,10 @@ export function ResultScreen({ runId, onHome }: { runId: string; onHome: () => v
       </Section>
       )}
 
-      <p className="mt-12 text-[12px] text-text-faint">
-        Scores are Qloo Taste AI signals — affinity (0–100, relevance to this audience) and popularity (0–100,
-        general reach). Entities and affinities are grounded in Qloo (<span className="text-ok">●</span>); collaborations,
-        content and channels are the agent's proposals on top of that data (<span className="text-warn">◌</span>). Entity
-        names link to a web search.
+      <p className="mt-14 border-t border-border pt-4 text-[13px] leading-relaxed text-text-faint">
+        Affinity (0–100) is how strongly this audience is into something; popularity (0–100) is how
+        widely known it is. Both come from Qloo. Sections marked "Agent's suggestion" are written by
+        the agent on top of that data. Names link to a web search.
       </p>
     </div>
   )
@@ -280,12 +279,12 @@ function EntityLink({ name, className }: { name: string; className?: string }) {
   )
 }
 
-function Wordmark() {
+function Wordmark({ onClick }: { onClick: () => void }) {
   return (
-    <div className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-text-dim">
-      <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-      OVERINDEX
-    </div>
+    <button onClick={onClick} className="flex items-center gap-2" title="Start over">
+      <img src="/favicon.svg" alt="" className="h-6 w-6" />
+      <span className="text-[14px] font-semibold tracking-tight text-text-hi">Overindex</span>
+    </button>
   )
 }
 
@@ -295,18 +294,16 @@ function Dot({ domain }: { domain: string }) {
 
 const ALL_DOMAINS = ['artist', 'movie', 'tv_show', 'book', 'brand', 'place', 'podcast', 'videogame']
 
-/** Makes the agent's autonomy legible on the result page (survives a screenshot):
- *  which cultural domains it chose to scan, which it skipped, how many Qloo calls. */
+/** Which cultural domains the agent chose to scan, which it skipped, and how many
+ *  Qloo calls it made. */
 function AgentRecap({ result }: { result: AnalysisResult }) {
   const scanned = new Set(result.domains.map((d) => d.domain))
   return (
-    <div className="card mt-6 p-4" style={{ borderRadius: 'var(--radius-ctl)' }}>
-      <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-text-faint">How the agent investigated</div>
-      <p className="mt-2 text-sm text-text">
-        It resolved <span className="text-text-hi">{result.brand}</span> in Qloo, then autonomously chose{' '}
-        <span className="text-text-hi">{scanned.size} of {ALL_DOMAINS.length}</span> cultural domains to scan
-        {scanned.size < ALL_DOMAINS.length ? ' — skipping the rest — ' : ', '}
-        and stopped once the signal was clear.
+    <div className="card mt-6 p-5">
+      <div className="text-[14px] font-medium text-text-hi">How the agent worked</div>
+      <p className="mt-1.5 text-sm text-text">
+        It found <span className="text-text-hi">{result.brand}</span> in Qloo, then chose{' '}
+        <span className="text-text-hi">{scanned.size} of {ALL_DOMAINS.length}</span> domains to scan.
       </p>
       <div className="mt-3 flex flex-wrap gap-1.5">
         {ALL_DOMAINS.map((d) => {
@@ -314,16 +311,16 @@ function AgentRecap({ result }: { result: AnalysisResult }) {
           return (
             <span
               key={d}
-              className={`flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-[11px] ${on ? 'border-border-strong text-text' : 'border-border text-text-faint opacity-50'}`}
+              className={`flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[12px] ${on ? 'border-border-strong bg-surface-1 text-text-hi' : 'border-border text-text-faint line-through'}`}
             >
               <span className="h-1.5 w-1.5 rounded-full" style={{ background: on ? domainColor(d) : 'var(--color-text-faint)' }} />
-              {d}
+              {domainLabel(d)}
             </span>
           )
         })}
       </div>
-      <div className="mono-num mt-3 text-[12px] text-text-dim">
-        {result.qloo_calls.length} live Qloo calls · {scanned.size} domains scanned
+      <div className="mono-num mt-3 text-[12px] text-text-faint">
+        {result.qloo_calls.length} Qloo API calls
       </div>
     </div>
   )
@@ -337,10 +334,9 @@ function HeroFigure({ e }: { e: EntityAffinity }) {
   const target = Math.round(e.affinity * 100)
   return (
     <div className="text-center">
-      <div className="mono-num text-5xl font-semibold tracking-tight text-text-hi">{target}</div>
-      <div className="mt-1 text-[11px] uppercase tracking-wide text-text-faint">audience affinity</div>
-      {pop != null && <div className="mono-num mt-2 text-[11px] text-text-dim">{pop} popularity</div>}
-      <div className="mt-2 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-ok">● Qloo data</div>
+      <div className="serif mono-num text-[64px] leading-none text-text-hi">{target}</div>
+      <div className="mt-1 text-[13px] text-text-dim">affinity</div>
+      {pop != null && <div className="mono-num mt-1 text-[13px] text-text-faint">popularity {pop}</div>}
     </div>
   )
 }
@@ -441,7 +437,7 @@ function OpportunityScatter({ items }: { items: EntityAffinity[] }) {
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full">
         {showOwnable && <rect x={L} y={T} width={ownableRight - L} height={H - B - T} fill="var(--color-aff-bar)" opacity={0.07} />}
         {showOwnable && <line x1={ownableRight} y1={T} x2={ownableRight} y2={H - B} stroke="var(--color-aff-bar)" strokeOpacity={0.25} strokeDasharray="3 3" />}
-        {showOwnable && <text x={L + 6} y={T + 13} style={{ ...tfaint, fontSize: 9, letterSpacing: '0.08em' }}>OWNABLE (pop ≤ 33)</text>}
+        {showOwnable && <text x={L + 6} y={T + 14} style={{ ...tfaint, fontSize: 10 }}>not mainstream (popularity ≤ 33)</text>}
         <line x1={L} y1={H - B} x2={W - R} y2={H - B} stroke="var(--color-border-strong)" />
         <line x1={L} y1={T} x2={L} y2={H - B} stroke="var(--color-border-strong)" />
         <text x={(L + W - R) / 2} y={H - 8} textAnchor="middle" style={{ ...tfaint, fontSize: 10 }}>popularity →</text>
@@ -482,28 +478,21 @@ function OpportunityScatter({ items }: { items: EntityAffinity[] }) {
 
 function Prov({ kind }: { kind: 'grounded' | 'proposed' }) {
   return (
-    <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-text-dim">
-      {kind === 'grounded' ? (
-        <>
-          <span className="text-ok">●</span> Qloo data
-        </>
-      ) : (
-        <>
-          <span className="text-warn">◌</span> Agent proposal
-        </>
-      )}
+    <span
+      className={`inline-flex items-center rounded-full border px-2 py-px text-[12px] ${
+        kind === 'grounded' ? 'border-ok/30 text-ok' : 'border-warn/30 text-warn'
+      }`}
+    >
+      {kind === 'grounded' ? 'Qloo data' : "Agent's suggestion"}
     </span>
   )
 }
 
 function Section({ kind, title, sub, children }: { kind: 'grounded' | 'proposed'; title: string; sub?: string; children: ReactNode }) {
   return (
-    <section
-      className="mt-12 border-l-2 pl-4"
-      style={{ borderColor: kind === 'grounded' ? 'var(--color-ok)' : 'var(--color-warn)' }}
-    >
-      <div className="flex items-center gap-3">
-        <h2 className="text-xl font-semibold tracking-tight text-text-hi">{title}</h2>
+    <section className="mt-14 border-t border-border-strong pt-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="serif text-[32px] leading-tight text-text-hi">{title}</h2>
         <Prov kind={kind} />
       </div>
       {sub && <p className="mt-1 text-sm text-text-dim">{sub}</p>}
