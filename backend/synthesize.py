@@ -42,6 +42,7 @@ BLIND_SPOT_MAX_NAME = 50  # the headline blind spot must read as a punchy, recog
                           # the hero and reads as noise. Caps the candidate pool only.
 OPP_POP_FLOOR = 0.12      # drop popularity artifacts / near-unknown noise from the ranking
 COLLAB_POP_CAP = 0.85     # a collaboration must be a non-obvious partner, not a famous rival
+COLLAB_MAX_PER_DOMAIN = 4
 # Opportunities / defining-tastes: recognizable, actionable domains (not obscure
 # named venues), capped per domain so the list stays cross-domain (not 10/12 books).
 OPP_DOMAINS = {"artist", "movie", "tv_show", "book", "brand", "podcast", "videogame"}
@@ -179,10 +180,15 @@ def build_facts(gathered, brand: str = "") -> dict:
 
     # Collaboration candidates: a PARTNERABLE entity you could actually team up with
     # (a brand/artist/show/game/podcast — not a place or a book), ownable (pop-capped).
-    collab_candidates = [
-        e for e in deduped
-        if e.domain in COLLAB_DOMAINS and (e.popularity is None or e.popularity <= COLLAB_POP_CAP)
-    ][:10]
+    # At most COLLAB_MAX_PER_DOMAIN of one kind, so other kinds of partner make the list.
+    collab_candidates, per_kind = [], Counter()
+    for e in deduped:
+        if (e.domain in COLLAB_DOMAINS and (e.popularity is None or e.popularity <= COLLAB_POP_CAP)
+                and per_kind[e.domain] < COLLAB_MAX_PER_DOMAIN):
+            per_kind[e.domain] += 1
+            collab_candidates.append(e)
+            if len(collab_candidates) >= 10:
+                break
 
     return {
         "by_domain": by_domain,

@@ -189,3 +189,11 @@ def test_top_up_prefers_new_kinds_of_partner():
          scan("brand", [("Indie", 0.88, 0.45)])]
     r = assemble("X", build_facts(g, "X"), {})
     assert {c.entity.domain for c in r.collaborations} == {"tv_show", "artist", "brand"}
+
+
+def test_collaboration_pool_holds_several_kinds_of_partner():
+    g = [scan("tv_show", [(f"Show {c}", 0.99 - i / 100, 0.2) for i, c in enumerate("ABCDEFGHIJ")]),
+         scan("artist", [("Band", 0.80, 0.5)])]
+    pool = build_facts(g, "X")["collab_candidates"]
+    assert sum(e.domain == "tv_show" for e in pool) == 4
+    assert "Band" in names(pool)
